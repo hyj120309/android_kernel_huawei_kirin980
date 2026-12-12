@@ -6207,3 +6207,6 @@ CONFIG_NET_CLS_BPF=y
 CONFIG_HISI_RPROC_NOT_READY_RETURNS_ERROR=y
 # QEMU 无 UFS/TEE: uie_open_session_late 的 late_initcall 会访问未初始化的 TEE 客户端
 # CONFIG_SCSI_UFS_ENHANCED_INLINE_CRYPTO_V2 is not set
+# 华为的 virtqueue 地址翻译 hook 只适用于 hisp camera 的 rproc vq,
+# 对 virtio-blk 等通用 virtio 设备是 NULL 解引用; QEMU 测试床关闭
+# CONFIG_HISI_VIRTIO_ADDR_TRANSLATION is not set

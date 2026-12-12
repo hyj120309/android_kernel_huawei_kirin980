@@ -79,4 +79,20 @@ config VIRTIO_MMIO_CMDLINE_DEVICES
 
 	 If unsure, say 'N'.
 
+config HISI_VIRTIO_ADDR_TRANSLATION
+	bool "Translate virtqueue descriptor addresses for the hisp camera ISP"
+	depends on HISI_REMOTEPROC
+	default y
+	---help---
+	  Huawei hooks virtqueue_add_sgs() so that every descriptor address is
+	  routed through hisp_sg2virtio(), which assumes the virtqueue belongs
+	  to the hisp camera rproc device (container_of on the embedded
+	  rproc_vdev). Any other virtio device on the system - e.g. virtio-blk
+	  under QEMU - crashes with a NULL pointer dereference.
+
+	  Keep enabled on the real device (the ISP is the only virtio user
+	  there). Disable to make generic virtio devices work.
+
+	  If unsure, say Y.
+
 endmenu

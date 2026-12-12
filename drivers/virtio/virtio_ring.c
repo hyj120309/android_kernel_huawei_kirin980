@@ -341,7 +341,7 @@ static inline int virtqueue_add(struct virtqueue *_vq,
 				goto unmap_release;
 
 			desc[i].flags = cpu_to_virtio16(_vq->vdev, VRING_DESC_F_NEXT);
-#ifdef CONFIG_HISI_REMOTEPROC
+#ifdef CONFIG_HISI_VIRTIO_ADDR_TRANSLATION
 			desc[i].addr = hisp_sg2virtio(_vq, sg);
 #else
 			desc[i].addr = cpu_to_virtio64(_vq->vdev, addr);
@@ -358,7 +358,7 @@ static inline int virtqueue_add(struct virtqueue *_vq,
 				goto unmap_release;
 
 			desc[i].flags = cpu_to_virtio16(_vq->vdev, VRING_DESC_F_NEXT | VRING_DESC_F_WRITE);
-#ifdef CONFIG_HISI_REMOTEPROC
+#ifdef CONFIG_HISI_VIRTIO_ADDR_TRANSLATION
 			desc[i].addr = hisp_sg2virtio(_vq, sg);
 #else
 			desc[i].addr = cpu_to_virtio64(_vq->vdev, addr);
