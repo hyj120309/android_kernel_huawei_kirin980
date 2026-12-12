@@ -6198,3 +6198,5 @@ CONFIG_NET_CLS_BPF=y
 # CONFIG_HISI_PMALLOC is not set
 # QEMU 无 EL2/HHEE 环境, hkip HVC 会 BUG, 必须关闭
 # CONFIG_HISI_HHEE is not set
+# QEMU virt 的 pl061 节点会触发华为魔改驱动的 hwspinlock BUG, 测试床不需要 GPIO
+# CONFIG_GPIO_PL061 is not set
