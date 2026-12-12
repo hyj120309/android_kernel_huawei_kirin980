@@ -6202,3 +6202,5 @@ CONFIG_NET_CLS_BPF=y
 # CONFIG_GPIO_PL061 is not set
 # QEMU 测试床: rproc 未就绪时返回错误而非 BUG (真机配置保持原行为)
 CONFIG_HISI_RPROC_NOT_READY_RETURNS_ERROR=y
+# QEMU 无 UFS/TEE: uie_open_session_late 的 late_initcall 会访问未初始化的 TEE 客户端
+# CONFIG_SCSI_UFS_ENHANCED_INLINE_CRYPTO_V2 is not set
