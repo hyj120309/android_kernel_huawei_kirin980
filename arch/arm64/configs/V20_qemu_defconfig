@@ -6206,6 +6206,8 @@ CONFIG_NET_CLS_BPF=y
 # CONFIG_HISI_HKADC_MODEM is not set
 # rdr_lpm3: subsys_initcall 同样走 mailbox, QEMU 上必炸
 # CONFIG_HISI_LPMCU_BB is not set
-# 以下两个是 HKADC/REMOTEPROC 关闭后的断链引用者, QEMU 上也用不到:
+# camera 栈: camerafs 引用 hisi_adc_get_current, hw_pmic 定义 pmic_enable_boost
+# (HISTAR_ISP 是大量支撑符号的提供者, 不能关)
 # CONFIG_USE_CAMERA3_ARCH is not set
-# CONFIG_HISI_HISTAR_ISP is not set
+# boost_5v 独立于 camera, 但引用 camera 的 pmic_enable_boost
+# CONFIG_BOOST_5V is not set
