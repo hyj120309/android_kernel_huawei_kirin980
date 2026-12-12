@@ -6182,9 +6182,9 @@ CONFIG_WBT=y
 # QEMU virt (aarch64) 测试床配置 (a15-backport)
 # 基于工作区当前 V20 defconfig 追加; 仅用于无设备内核特性验证
 #
-CONFIG_PCI_HOST_GENERIC=y
+# CONFIG_PCI_HOST_GENERIC is not set (files removed by Huawei, use virtio-mmio)
+# CONFIG_PCI_HOST_COMMON is not set
 CONFIG_VIRTIO=y
-CONFIG_VIRTIO_PCI=y
 CONFIG_VIRTIO_BLK=y
 CONFIG_VIRTIO_NET=y
 CONFIG_VIRTIO_MMIO=y
