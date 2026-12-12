@@ -6200,3 +6200,5 @@ CONFIG_NET_CLS_BPF=y
 # CONFIG_HISI_HHEE is not set
 # QEMU virt 的 pl061 节点会触发华为魔改驱动的 hwspinlock BUG, 测试床不需要 GPIO
 # CONFIG_GPIO_PL061 is not set
+# QEMU 测试床: rproc 未就绪时返回错误而非 BUG (真机配置保持原行为)
+CONFIG_HISI_RPROC_NOT_READY_RETURNS_ERROR=y

@@ -217,10 +217,14 @@ int hisi_rproc_xfer_async(rproc_id_t rproc_id, rproc_msg_t *msg, rproc_msg_len_t
 
 	int ret = 0;
 
+#ifdef CONFIG_HISI_RPROC_NOT_READY_RETURNS_ERROR
 	if (!IS_READY()) {
 		RPROC_PR_ERR("rproc not ready");
 		return -ENODEV;
 	}
+#else
+	BUG_ON(!IS_READY());
+#endif
 
 	if (MBOX_CHAN_DATA_SIZE < len) {
 		ret = -EINVAL;
@@ -263,10 +267,14 @@ int hisi_rproc_xfer_sync(rproc_id_t rproc_id, rproc_msg_t *msg, rproc_msg_len_t 
 	mbox_ack_type_t ack_type = MANUAL_ACK;
 	int ret = 0;
 
+#ifdef CONFIG_HISI_RPROC_NOT_READY_RETURNS_ERROR
 	if (!IS_READY()) {
 		RPROC_PR_ERR("rproc not ready");
 		return -ENODEV;
 	}
+#else
+	BUG_ON(!IS_READY());
+#endif
 
 	if (MBOX_CHAN_DATA_SIZE < len || MBOX_CHAN_DATA_SIZE < ack_buffer_len) {
 		ret = -EINVAL;
@@ -307,10 +315,14 @@ int hisi_rproc_rx_register(rproc_id_t rproc_id, struct notifier_block *nb)
 	struct hisi_rproc_info *rproc;
 	int ret = 0;
 
+#ifdef CONFIG_HISI_RPROC_NOT_READY_RETURNS_ERROR
 	if (!IS_READY()) {
 		RPROC_PR_ERR("rproc not ready");
 		return -ENODEV;
 	}
+#else
+	BUG_ON(!IS_READY());
+#endif
 
 	rproc = find_rproc(rproc_id);
 	if (!rproc) {
@@ -331,10 +343,14 @@ int hisi_rproc_rx_unregister(rproc_id_t rproc_id, struct notifier_block *nb)
 	struct hisi_rproc_info *rproc;
 	int ret = 0;
 
+#ifdef CONFIG_HISI_RPROC_NOT_READY_RETURNS_ERROR
 	if (!IS_READY()) {
 		RPROC_PR_ERR("rproc not ready");
 		return -ENODEV;
 	}
+#else
+	BUG_ON(!IS_READY());
+#endif
 
 	rproc = find_rproc(rproc_id);
 	if (!rproc) {

@@ -36,6 +36,21 @@ config HISI_RPROC_TESTFILE
 	help
 	  debug for hisi_rproc
 
+config HISI_RPROC_NOT_READY_RETURNS_ERROR
+	bool "return -ENODEV instead of BUG when rproc is not ready"
+	depends on HISI_RPROC
+	default n
+	help
+	  The hisi rproc API BUG_ON()s when the mailbox layer has not been
+	  initialized. On real devices the lpm3 mailbox is always probed
+	  first, so the BUG never triggers. On platforms without that
+	  hardware (e.g. a QEMU testbed) the first consumer would panic the
+	  kernel at boot.
+
+	  Say Y to return -ENODEV from the rproc API in that case, letting
+	  callers take their existing error paths. Keep N for production
+	  device builds to preserve the stock behavior.
+
 comment "bsp_reset_core_notify to support modem compile"
 config BSP_RESET_CORE_NOTIFY
 	bool "bsp_reset_core_notify"
