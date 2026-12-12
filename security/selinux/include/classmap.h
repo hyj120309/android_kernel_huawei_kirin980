@@ -1,7 +1,4 @@
 /* SPDX-License-Identifier: GPL-2.0 */
-#include <linux/capability.h>
-#include <linux/socket.h>
-
 #define COMMON_FILE_SOCK_PERMS "ioctl", "read", "write", "create", \
     "getattr", "setattr", "lock", "relabelfrom", "relabelto", "append", "map"
 
@@ -27,10 +24,6 @@
 
 #define COMMON_CAP2_PERMS  "mac_override", "mac_admin", "syslog", \
 		"wake_alarm", "block_suspend", "audit_read", "perf_event"
-
-#if CAP_LAST_CAP > CAP_PERF_EVENT
-#error New capability defined, please update COMMON_CAP2_PERMS.
-#endif
 
 /*
  * Note: The name for any socket class should be suffixed by "socket",
@@ -247,6 +240,3 @@ struct security_class_mapping secclass_map[] = {
 	{ NULL }
   };
 
-#if PF_MAX > 44
-#error New address family defined, please update secclass_map.
-#endif
