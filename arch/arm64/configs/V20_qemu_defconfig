@@ -6200,3 +6200,20 @@ CONFIG_NET_CLS_BPF=y
 # CONFIG_HISI_HHEE is not set
 # QEMU virt 的 pl061 节点会触发华为魔改驱动的 hwspinlock BUG, 测试床不需要 GPIO
 # CONFIG_GPIO_PL061 is not set
+# --- QEMU 无 lpm3/mailbox/hardware, 防御性关闭会在无硬件时 BUG 的 hisi 驱动 ---
+# HISI_HKADC: subsys_initcall 无条件调 hisi_rproc_rx_register -> BUG
+# CONFIG_HISI_HKADC is not set
+# CONFIG_HISI_HKADC_MODEM is not set
+# rdr_lpm3: subsys_initcall 用 mailbox
+# CONFIG_HISI_LPMCU_BB is not set
+# CONFIG_HISI_HIFI_BB is not set
+# hisee 通过 mailbox/rx_register
+# CONFIG_HISI_HISEE is not set
+# CONFIG_HISI_HISEE_MNTN is not set
+# CONFIG_HISI_HISEE_SHUTDOWN_SWIPE is not set
+# CONFIG_HISI_HISEE_SUPPORT_CASDKEY is not set
+# inputhub (sensorhub via mailbox)
+# CONFIG_HUAWEI_HALL_INPUTHUB is not set
+# CONFIG_INPUTHUB is not set
+# CONFIG_CONTEXTHUB is not set
+# CONFIG_HISI_REMOTEPROC is not set
