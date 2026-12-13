@@ -532,12 +532,19 @@ static void verity_work(struct work_struct *w)
 	verity_finish_io(io, verity_verify_io(io));
 }
 
-static void verity_end_io(struct bio *bio, int error)
+static void verity_end_io(struct bio *bio)
 {
 	struct dm_verity_io *io = bio->bi_private;
 
-	if (error && !verity_fec_is_enabled(io->v)) {
-		verity_finish_io(io, error);
+	/*
+	 * This kernel's bio_endio invokes bi_end_io(bio) with a single
+	 * argument (blk_types.h: typedef void (bio_end_io_t)(struct bio *)),
+	 * so the error code must be read from bio->bi_error. The previous
+	 * two-argument (bio, error) signature left the error register
+	 * undefined, which made every dm-verity read fail with EIO.
+	 */
+	if (bio->bi_error && !verity_fec_is_enabled(io->v)) {
+		verity_finish_io(io, bio->bi_error);
 		return;
 	}
 
