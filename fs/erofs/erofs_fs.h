@@ -260,6 +260,10 @@ enum {
 	Z_EROFS_VLE_CLUSTER_TYPE_HEAD		= 1,
 	Z_EROFS_VLE_CLUSTER_TYPE_NONHEAD	= 2,
 	Z_EROFS_VLE_CLUSTER_TYPE_RESERVED	= 3,
+	/* Huawei EMUI9 legacy extension: compressed cluster which stores the
+	 * lookback distance in di_clusterofs / di_advise[7:4], used by stock
+	 * vendor/odm/system images from 2018.  Detected per index entry. */
+	Z_EROFS_VLE_CLUSTER_TYPE_HUAWEI_COMPAT	= 3,
 	Z_EROFS_VLE_CLUSTER_TYPE_MAX
 };
 

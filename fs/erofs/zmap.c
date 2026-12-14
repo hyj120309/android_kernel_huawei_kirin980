@@ -173,11 +173,38 @@ static int vle_legacy_load_cluster_from_disk(struct z_erofs_maprecorder *m,
 		m->clusterofs = le16_to_cpu(di->di_clusterofs);
 		m->pblk = le32_to_cpu(di->di_u.blkaddr);
 		break;
+	case Z_EROFS_VLE_CLUSTER_TYPE_HUAWEI_COMPAT: {
+		/* Huawei EMUI9 legacy compressed cluster.  The lookback
+		 * distance is stored as:
+		 *   (di_clusterofs / clustersize) | (di_advise[7:4] << 4)
+		 * A zero distance behaves like a HEAD cluster; otherwise this
+		 * is a NONHEAD cluster with delta[0] = distance.
+		 */
+		const unsigned int lclusterbits = vi->z_logical_clusterbits;
+		const unsigned int clustersize = 1 << lclusterbits;
+		const unsigned int prev =
+			(le16_to_cpu(di->di_clusterofs) >> lclusterbits) |
+			(((advise >> 4) & 0xf) << 4);
+
+		if (prev) {
+			m->type = Z_EROFS_VLE_CLUSTER_TYPE_NONHEAD;
+			m->clusterofs = clustersize;
+			m->delta[0] = prev;
+			m->delta[1] = 0;
+			break;
+		}
+		m->type = Z_EROFS_VLE_CLUSTER_TYPE_HEAD;
+		m->clusterofs = le16_to_cpu(di->di_clusterofs) &
+				(clustersize - 1);
+		m->pblk = le32_to_cpu(di->di_u.blkaddr);
+		break;
+	}
 	default:
 		DBG_BUGON(1);
 		return -EOPNOTSUPP;
 	}
-	m->type = type;
+	if (type != Z_EROFS_VLE_CLUSTER_TYPE_HUAWEI_COMPAT)
+		m->type = type;
 	return 0;
 }
 
