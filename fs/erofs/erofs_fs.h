@@ -9,6 +9,14 @@
 #ifndef __EROFS_FS_H
 #define __EROFS_FS_H
 
+/*
+ * 4.9's <uapi/linux/magic.h> predates EROFS, so the superblock magic
+ * (upstream keeps it in that header) has to live here for this backport.
+ */
+#ifndef EROFS_SUPER_MAGIC_V1
+#define EROFS_SUPER_MAGIC_V1	0xE0F5E1E2
+#endif
+
 #define EROFS_SUPER_OFFSET      1024
 
 /*

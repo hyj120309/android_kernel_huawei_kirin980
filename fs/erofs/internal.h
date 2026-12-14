@@ -20,6 +20,8 @@
 #include <linux/bug.h>
 #include <linux/log2.h>
 #include <linux/xattr.h>
+#include <linux/bitops.h>
+#include <linux/wait.h>
 #include "erofs_fs.h"
 
 /* minimal xarray tag helpers for 4.9 (radix_tree low-bit tags) */
@@ -29,6 +31,83 @@
 	((void *)((unsigned long)(p) & ~3UL))
 #define xa_pointer_tag(p) ((unsigned int)((unsigned long)(p) & 3UL))
 
+/*
+ * 4.9 has no clear_and_wake_up_bit() (added by the wait-bit rework later),
+ * so provide the very same semantics locally.
+ */
+static inline void erofs_clear_and_wake_up_bit(int bit, void *word)
+{
+	clear_bit_unlock(bit, word);
+	/* See wake_up_bit() for the barrier semantics */
+	smp_mb__after_atomic();
+	wake_up_bit(word, bit);
+}
+
+/*
+ * 4.9 has no generic FT_* <-> DT_* helpers in <linux/fs.h> either, but
+ * EROFS stores generic FT_* values in erofs_dirent->file_type on disk.
+ */
+#ifndef FT_UNKNOWN
+#define FT_UNKNOWN	0
+#define FT_REG_FILE	1
+#define FT_DIR		2
+#define FT_CHRDEV	3
+#define FT_BLKDEV	4
+#define FT_FIFO		5
+#define FT_SOCK		6
+#define FT_SYMLINK	7
+#define FT_MAX		8
+#endif
+
+static inline unsigned char erofs_ftype_to_dtype(unsigned int filetype)
+{
+	static const unsigned char ftype_to_dtype[FT_MAX] = {
+		[FT_UNKNOWN]	= DT_UNKNOWN,
+		[FT_REG_FILE]	= DT_REG,
+		[FT_DIR]	= DT_DIR,
+		[FT_CHRDEV]	= DT_CHR,
+		[FT_BLKDEV]	= DT_BLK,
+		[FT_FIFO]	= DT_FIFO,
+		[FT_SOCK]	= DT_SOCK,
+		[FT_SYMLINK]	= DT_LNK,
+	};
+
+	return filetype < FT_MAX ? ftype_to_dtype[filetype] : DT_UNKNOWN;
+}
+
+#ifdef CONFIG_EROFS_FS_ZIP
+/*
+ * 4.9 has no kvmalloc()/kvzalloc()/kvmalloc_array() either; only kvfree()
+ * is available.  Keep the "kmalloc first, vmalloc as a fallback" policy.
+ */
+static inline void *erofs_kvmalloc(size_t size, gfp_t gfp)
+{
+	void *p;
+
+	p = kmalloc(size, gfp | __GFP_NOWARN);
+	if (!p && size > PAGE_SIZE)
+		p = __vmalloc(size, gfp | __GFP_NOWARN, PAGE_KERNEL);
+	return p;
+}
+
+static inline void *erofs_kvzalloc(size_t size, gfp_t gfp)
+{
+	return erofs_kvmalloc(size, gfp | __GFP_ZERO);
+}
+
+static inline void *erofs_kvmalloc_array(size_t n, size_t size, gfp_t gfp)
+{
+	if (size && n > (size_t)-1 / size)
+		return NULL;
+	return erofs_kvmalloc(n * size, gfp);
+}
+#endif	/* CONFIG_EROFS_FS_ZIP */
+
+/*
+ * 4.9 keeps lru_to_page() private to mm/mm_inline.h (it was moved into
+ * <linux/mm.h> only later), so provide the equivalent helper here.
+ */
+#define erofs_lru_to_page(head)	(list_entry((head)->prev, struct page, lru))
 
 /* redefine pr_fmt "erofs: " */
 #undef pr_fmt
@@ -205,7 +284,7 @@ static inline int erofs_wait_on_workgroup_freezed(struct erofs_workgroup *grp)
 #define LOG_SECTORS_PER_BLOCK	(PAGE_SHIFT - 9)
 
 #undef SECTORS_PER_BLOCK
-#define SECTORS_PER_BLOCK	(1 << SECTORS_PER_BLOCK)
+#define SECTORS_PER_BLOCK	(1 << LOG_SECTORS_PER_BLOCK)
 
 #define EROFS_BLKSIZ		(1 << LOG_BLOCK_SIZE)
 
@@ -383,8 +462,8 @@ extern const struct inode_operations erofs_symlink_iops;
 extern const struct inode_operations erofs_fast_symlink_iops;
 
 struct inode *erofs_iget(struct super_block *sb, erofs_nid_t nid, bool dir);
-int erofs_getattr(const struct path *path, struct kstat *stat,
-		  u32 request_mask, unsigned int query_flags);
+int erofs_getattr(struct vfsmount *mnt, struct dentry *dentry,
+		  struct kstat *stat);
 
 /* namei.c */
 extern const struct inode_operations erofs_dir_iops;

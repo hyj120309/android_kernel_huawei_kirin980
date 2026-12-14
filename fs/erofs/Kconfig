@@ -68,7 +68,12 @@ config EROFS_FS_SECURITY
 config EROFS_FS_ZIP
 	bool "EROFS Data Compression Support"
 	depends on EROFS_FS
-	select LZ4_DECOMPRESS
+	# NOTE: unlike v5.4, this backport carries its own private copy of the
+	# LZ4 decompressor (fs/erofs/lz4_decompress.c) in order to get
+	# LZ4_decompress_safe_partial() on 4.9, whose lib/lz4 predates it.
+	# Do *not* select LZ4_DECOMPRESS here: that would build a second,
+	# redundant decompressor (lib/lz4/lz4_decompress.o) which only
+	# provides the old lz4_decompress() API.
 	default y
 	help
 	  Enable fixed-sized output compression for EROFS.

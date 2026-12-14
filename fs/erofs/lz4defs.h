@@ -37,6 +37,7 @@
 
 #include <asm/unaligned.h>
 #include <linux/string.h>	 /* memset, memcpy */
+#include <linux/bug.h>		 /* BUILD_BUG_ON for LZ4_STATIC_ASSERT */
 
 #define FORCE_INLINE __always_inline
 

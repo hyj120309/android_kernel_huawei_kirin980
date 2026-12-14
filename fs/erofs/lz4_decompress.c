@@ -694,16 +694,10 @@ int LZ4_decompress_fast_usingDict(const char *source, char *dest,
 		dictStart, dictSize);
 }
 
-#ifndef STATIC
-EXPORT_SYMBOL(LZ4_decompress_safe);
-EXPORT_SYMBOL(LZ4_decompress_safe_partial);
-EXPORT_SYMBOL(LZ4_decompress_fast);
-EXPORT_SYMBOL(LZ4_setStreamDecode);
-EXPORT_SYMBOL(LZ4_decompress_safe_continue);
-EXPORT_SYMBOL(LZ4_decompress_fast_continue);
-EXPORT_SYMBOL(LZ4_decompress_safe_usingDict);
-EXPORT_SYMBOL(LZ4_decompress_fast_usingDict);
-
-MODULE_LICENSE("Dual BSD/GPL");
-MODULE_DESCRIPTION("LZ4 decompressor");
-#endif
+/*
+ * NOTE: this file is a private, EROFS-only copy of the (v5.4) kernel LZ4
+ * decompressor, used solely to get LZ4_decompress_safe_partial() on 4.9.
+ * It intentionally neither exports its symbols nor carries module
+ * metadata (that would clash with the module-wide license of erofs.ko
+ * and with any future lib/lz4 export of the same names).
+ */

@@ -786,8 +786,8 @@ static int z_erofs_decompress_pcluster(struct super_block *sb,
 		if (nr_pages > Z_EROFS_VMAP_GLOBAL_PAGES)
 			gfp_flags |= __GFP_NOFAIL;
 
-		pages = kvmalloc_array(nr_pages, sizeof(struct page *),
-				       gfp_flags);
+		pages = erofs_kvmalloc_array(nr_pages, sizeof(struct page *),
+					     gfp_flags);
 
 		/* fallback to global pagemap for the lowmem scenario */
 		if (!pages) {
@@ -1127,7 +1127,7 @@ static struct z_erofs_unzip_io *jobqueue_init(struct super_block *sb,
 		goto out;
 	}
 
-	iosb = kvzalloc(sizeof(*iosb), GFP_KERNEL | __GFP_NOFAIL);
+	iosb = erofs_kvzalloc(sizeof(*iosb), GFP_KERNEL | __GFP_NOFAIL);
 	DBG_BUGON(!iosb);
 
 	/* initialize fields in the allocated descriptor */
@@ -1378,13 +1378,13 @@ static int z_erofs_vle_normalaccess_readpages(struct file *filp,
 	struct page *head = NULL;
 	LIST_HEAD(pagepool);
 
-	trace_erofs_readpages(mapping->host, lru_to_page(pages),
+	trace_erofs_readpages(mapping->host, erofs_lru_to_page(pages),
 			      nr_pages, false);
 
-	f.headoffset = (erofs_off_t)lru_to_page(pages)->index << PAGE_SHIFT;
+	f.headoffset = (erofs_off_t)erofs_lru_to_page(pages)->index << PAGE_SHIFT;
 
 	for (; nr_pages; --nr_pages) {
-		struct page *page = lru_to_page(pages);
+		struct page *page = erofs_lru_to_page(pages);
 
 		prefetchw(&page->flags);
 		list_del(&page->lru);

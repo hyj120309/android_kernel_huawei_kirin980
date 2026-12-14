@@ -140,7 +140,7 @@ static int init_inode_xattrs(struct inode *inode)
 	set_bit(EROFS_I_EA_INITED_BIT, &vi->flags);
 
 out_unlock:
-	clear_and_wake_up_bit(EROFS_I_BL_XATTR_BIT, &vi->flags);
+	erofs_clear_and_wake_up_bit(EROFS_I_BL_XATTR_BIT, &vi->flags);
 	return ret;
 }
 
