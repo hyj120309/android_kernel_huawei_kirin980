@@ -76,12 +76,42 @@ void bpf_map_area_free(void *area)
 	kvfree(area);
 }
 
+/*
+ * Return the RLIMIT_MEMLOCK limit (in pages) that applies to the current
+ * task for BPF map/prog memory accounting.
+ *
+ * 4.9 charges every BPF map and program against RLIMIT_MEMLOCK and refuses
+ * the allocation with -EPERM once user->locked_vm goes over the limit.
+ * Android's init.rc sets `setrlimit memlock 65536 65536` (16 pages) for
+ * every service by default, while Android 17's netbpfload needs roughly
+ * 480 KiB for offload.o and ~8 MiB for netd.o.  The result on 4.9 is that
+ * offload.o dies on its 5th map (tether_downstream64_map, 37 pages) with
+ * -EPERM and loadAllObjects() never even tries test.o/clatd.o/netd.o.
+ *
+ * Linux 5.11 removed this accounting entirely (97306be45fbe "bpf: memcg-based
+ * memory accounting"), and even before that a process holding CAP_SYS_ADMIN
+ * could simply raise its own RLIMIT_MEMLOCK.  Restrict the rlimit check to
+ * unprivileged tasks so that privileged userspace (netbpfload runs with
+ * CAP_SYS_ADMIN) behaves like it does on a modern kernel.
+ *
+ * Note the accounting itself is unchanged: locked_vm is still charged and
+ * uncharged symmetrically, so the existing rlimit protection for
+ * unprivileged users is fully preserved.
+ */
+static unsigned long bpf_memlock_limit_pages(void)
+{
+	if (capable(CAP_SYS_ADMIN) || capable(CAP_SYS_RESOURCE))
+		return ~0UL;
+
+	return rlimit(RLIMIT_MEMLOCK) >> PAGE_SHIFT;
+}
+
 int bpf_map_precharge_memlock(u32 pages)
 {
 	struct user_struct *user = get_current_user();
 	unsigned long memlock_limit, cur;
 
-	memlock_limit = rlimit(RLIMIT_MEMLOCK) >> PAGE_SHIFT;
+	memlock_limit = bpf_memlock_limit_pages();
 	cur = atomic_long_read(&user->locked_vm);
 	free_uid(user);
 	if (cur + pages > memlock_limit)
@@ -94,7 +124,7 @@ static int bpf_map_charge_memlock(struct bpf_map *map)
 	struct user_struct *user = get_current_user();
 	unsigned long memlock_limit;
 
-	memlock_limit = rlimit(RLIMIT_MEMLOCK) >> PAGE_SHIFT;
+	memlock_limit = bpf_memlock_limit_pages();
 
 	atomic_long_add(map->pages, &user->locked_vm);
 
@@ -656,7 +686,7 @@ static int bpf_prog_charge_memlock(struct bpf_prog *prog)
 	struct user_struct *user = get_current_user();
 	unsigned long memlock_limit;
 
-	memlock_limit = rlimit(RLIMIT_MEMLOCK) >> PAGE_SHIFT;
+	memlock_limit = bpf_memlock_limit_pages();
 
 	atomic_long_add(prog->pages, &user->locked_vm);
 	if (atomic_long_read(&user->locked_vm) > memlock_limit) {
