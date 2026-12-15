@@ -22,6 +22,7 @@
 
 #include <linux/fb.h>
 #include <linux/init.h>
+#include <linux/uaccess.h>
 
     /*
      *  RAM we reserve for the frame buffer. This defines the maximum screen
@@ -78,6 +79,69 @@ static int vfb_pan_display(struct fb_var_screeninfo *var,
 static int vfb_mmap(struct fb_info *info,
 		    struct vm_area_struct *vma);
 
+/*
+ * Minimal emulation of the HiSilicon fbdev custom ioctls that EMUI9's
+ * vendor HWComposer (hwc_kirin980) needs from /dev/graphics/fb0:
+ *   HISIFB_LCD_DIRTY_REGION_INFO_GET (_IOW(0x4f, 801, 40)) = 0x40284f21
+ *   HISIFB_PLATFORM_TYPE_GET         (_IOW(0x4f, 802, int)) = 0x40044f22
+ *   HISIFB_VSYNC_CTRL                (_IOW(0x4f, 0x02, uint)) = 0x40044f02
+ *   HISIFB_DIRTY_REGION_UPDT_SET     (_IOW(0x4f, 0x06, int)) = 0x40044f06
+ *   HISIFB_VIDEO_IDLE_CTRL           (_IOW(0x4f, 0x07, int)) = 0x40044f07
+ * On Kirin980 the real kernel reports dss_version_tag = 0x100
+ * (FB_ACCEL_DSSV501) | FB_ACCEL_PLATFORM_TYPE_ASIC = 0x20000100, which
+ * hwc_kirin980 maps to Kirin980Platform.  The dirty-region values mirror a
+ * dssv501 panel (mipi_jdi_R63452).
+ */
+struct vfb_lcd_dirty_region_info {
+	int left_align;
+	int right_align;
+	int top_align;
+	int bottom_align;
+	int w_align;
+	int h_align;
+	int w_min;
+	int h_min;
+	int top_start;
+	int bottom_start;
+};
+
+static int vfb_ioctl(struct fb_info *info, unsigned int cmd, unsigned long arg)
+{
+	void __user *argp = (void __user *)arg;
+
+	switch (cmd) {
+	case 0x40284f21: { /* HISIFB_LCD_DIRTY_REGION_INFO_GET */
+		struct vfb_lcd_dirty_region_info dirty = {
+			.left_align = 16,
+			.right_align = 16,
+			.top_align = 2,
+			.bottom_align = 2,
+			.w_align = -1,
+			.h_align = -1,
+			.w_min = 1080,
+			.h_min = 6,
+			.top_start = -1,
+			.bottom_start = -1,
+		};
+		if (copy_to_user(argp, &dirty, sizeof(dirty)))
+			return -EFAULT;
+		return 0;
+	}
+	case 0x40044f22: { /* HISIFB_PLATFORM_TYPE_GET */
+		int type = 0x20000100; /* ASIC | FB_ACCEL_DSSV501 (Kirin980) */
+		if (copy_to_user(argp, &type, sizeof(type)))
+			return -EFAULT;
+		return 0;
+	}
+	case 0x40044f02: /* HISIFB_VSYNC_CTRL */
+	case 0x40044f06: /* HISIFB_DIRTY_REGION_UPDT_SET */
+	case 0x40044f07: /* HISIFB_VIDEO_IDLE_CTRL */
+		return 0;
+	default:
+		return -ENOTTY;
+	}
+}
+
 static struct fb_ops vfb_ops = {
 	.fb_read        = fb_sys_read,
 	.fb_write       = fb_sys_write,
@@ -89,6 +153,7 @@ static struct fb_ops vfb_ops = {
 	.fb_copyarea	= sys_copyarea,
 	.fb_imageblit	= sys_imageblit,
 	.fb_mmap	= vfb_mmap,
+	.fb_ioctl	= vfb_ioctl,
 };
 
     /*
