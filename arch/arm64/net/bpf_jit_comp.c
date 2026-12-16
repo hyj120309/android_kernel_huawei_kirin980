@@ -23,6 +23,9 @@
 #include <linux/printk.h>
 #include <linux/skbuff.h>
 #include <linux/slab.h>
+#ifdef CONFIG_HISI_HHEE
+#include <linux/hisi/hisi_hkip.h>
+#endif
 
 #include <asm/byteorder.h>
 #include <asm/cacheflush.h>
@@ -905,6 +908,31 @@ struct bpf_prog *bpf_int_jit_compile(struct bpf_prog *prog)
 	bpf_flush_icache(header, ctx.image + ctx.idx);
 
 	set_memory_ro((unsigned long)header, header->pages);
+#ifdef CONFIG_HISI_HHEE
+	{
+		int ret;
+
+		/*
+		 * Huawei HHEE/HKIP blocks EL1 execution of vmalloc pages that
+		 * were not registered as executable.  Register the JIT image
+		 * like module text; if HHEE rejects it, fall back to the
+		 * interpreter instead of installing an unusable bpf_func.
+		 */
+		ret = hhee_lkm_update_range((unsigned long)header,
+					    (unsigned long)header->pages *
+					    PAGE_SIZE);
+		if (ret) {
+			pr_warn_once("HHEE exec registration failed (%d), falling back to interpreter\n",
+				     ret);
+			set_memory_rw((unsigned long)header, header->pages);
+			bpf_jit_binary_free(header);
+			prog = orig_prog;
+			goto out_off;
+		}
+		if (HHEE_ENABLE == hhee_check_enable())
+			pr_info_once("HHEE exec registration enabled for JIT images\n");
+	}
+#endif
 	prog->bpf_func = (void *)ctx.image;
 	prog->jited = 1;
 
@@ -925,6 +953,18 @@ void bpf_jit_free(struct bpf_prog *prog)
 	if (!prog->jited)
 		goto free_filter;
 
+#ifdef CONFIG_HISI_HHEE
+	{
+		int ret;
+
+		ret = hkip_unregister_ro_mod((void *)addr,
+					     (unsigned long)header->pages *
+					     PAGE_SIZE);
+		if (ret)
+			pr_warn_once("HHEE unregister failed (%d) for JIT image\n",
+				     ret);
+	}
+#endif
 	set_memory_rw(addr, header->pages);
 	bpf_jit_binary_free(header);
 

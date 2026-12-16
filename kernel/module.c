@@ -74,8 +74,10 @@
 #define ARCH_SHF_SMALL 0
 #endif
 
-#ifdef CONFIG_HISI_HHEE_TOKEN
+#ifdef CONFIG_HISI_HHEE
 #include <linux/hisi/hisi_hhee.h>
+#endif
+#ifdef CONFIG_HISI_HHEE_TOKEN
 static unsigned long clarify_token;
 #endif
 
@@ -1931,18 +1933,39 @@ void module_disable_ro(const struct module *mod)
 	frob_rodata(&mod->init_layout, set_memory_rw);
 }
 
-static inline void hhee_lkm_update(const struct module_layout *layout)
+#ifdef CONFIG_HISI_HHEE
+/*
+ * Register a page-aligned kernel range as EL1-executable/read-only with
+ * Huawei HHEE/HKIP.  Module text uses this after set_memory_ro(); the same
+ * is required for BPF JIT images, which are allocated in the vmalloc/module
+ * region but are not covered by module_enable_ro().
+ */
+int hhee_lkm_update_range(unsigned long base, unsigned long size)
 {
 #ifdef CONFIG_HISI_HHEE_TOKEN
 	struct arm_smccc_res res;
+
 	if (HHEE_ENABLE != hhee_check_enable())
-			return;
-	arm_smccc_hvc(HHEE_LKM_UPDATE, (unsigned long)layout->base,
-			layout->text_size, clarify_token, 0, 0, 0, 0, &res);
+		return 0;
 
+	arm_smccc_hvc(HHEE_LKM_UPDATE, base, size, clarify_token,
+		      0, 0, 0, 0, &res);
 	if (res.a0)
-		pr_err("service from hhee failed test.\n");
+		return -EFAULT;
+	return 0;
+#else
+	return -EOPNOTSUPP;
+#endif
+}
+EXPORT_SYMBOL_GPL(hhee_lkm_update_range);
+#endif
 
+static inline void hhee_lkm_update(const struct module_layout *layout)
+{
+#ifdef CONFIG_HISI_HHEE_TOKEN
+	if (hhee_lkm_update_range((unsigned long)layout->base,
+				  layout->text_size))
+		pr_err("service from hhee failed test.\n");
 #else
 	(void *)layout;
 #endif
