@@ -25,6 +25,9 @@
 #include <linux/slab.h>
 #ifdef CONFIG_HISI_HHEE
 #include <linux/hisi/hisi_hkip.h>
+#include <linux/init.h>
+#include <linux/jiffies.h>
+#include <linux/workqueue.h>
 #endif
 
 #include <asm/byteorder.h>
@@ -34,6 +37,43 @@
 #include "bpf_jit.h"
 
 int bpf_jit_enable __read_mostly;
+
+#ifdef CONFIG_HISI_HHEE
+/*
+ * 0 = no JIT image compiled yet (or HHEE disabled)
+ * 1 = HHEE exec registration succeeded for JIT images
+ * <0 = HHEE registration failed with this errno; JIT was disabled and
+ *      BPF programs fall back to the interpreter
+ */
+int bpf_jit_hhee_status __read_mostly;
+
+#define BPF_JIT_HHEE_REPORT_INTERVAL	(60 * HZ)
+#define BPF_JIT_HHEE_REPORT_COUNT	15
+
+static int bpf_jit_hhee_report_left;
+
+static void bpf_jit_hhee_report_work(struct work_struct *work)
+{
+	struct delayed_work *dwork =
+		container_of(work, struct delayed_work, work);
+
+	pr_info("HHEE exec registration status=%d (bpf_jit_enable=%d)\n",
+		bpf_jit_hhee_status, bpf_jit_enable);
+	if (--bpf_jit_hhee_report_left > 0)
+		schedule_delayed_work(dwork, BPF_JIT_HHEE_REPORT_INTERVAL);
+}
+
+static DECLARE_DELAYED_WORK(bpf_jit_hhee_report, bpf_jit_hhee_report_work);
+
+static int __init bpf_jit_hhee_report_init(void)
+{
+	bpf_jit_hhee_report_left = BPF_JIT_HHEE_REPORT_COUNT;
+	schedule_delayed_work(&bpf_jit_hhee_report,
+			      BPF_JIT_HHEE_REPORT_INTERVAL);
+	return 0;
+}
+late_initcall(bpf_jit_hhee_report_init);
+#endif
 
 #define TMP_REG_1 (MAX_BPF_JIT_REG + 0)
 #define TMP_REG_2 (MAX_BPF_JIT_REG + 1)
@@ -922,6 +962,8 @@ struct bpf_prog *bpf_int_jit_compile(struct bpf_prog *prog)
 					    (unsigned long)header->pages *
 					    PAGE_SIZE);
 		if (ret) {
+			bpf_jit_hhee_status = ret;
+			bpf_jit_enable = 0;
 			pr_warn_once("HHEE exec registration failed (%d), falling back to interpreter\n",
 				     ret);
 			set_memory_rw((unsigned long)header, header->pages);
@@ -929,8 +971,10 @@ struct bpf_prog *bpf_int_jit_compile(struct bpf_prog *prog)
 			prog = orig_prog;
 			goto out_off;
 		}
-		if (HHEE_ENABLE == hhee_check_enable())
+		if (HHEE_ENABLE == hhee_check_enable()) {
+			bpf_jit_hhee_status = 1;
 			pr_info_once("HHEE exec registration enabled for JIT images\n");
+		}
 	}
 #endif
 	prog->bpf_func = (void *)ctx.image;

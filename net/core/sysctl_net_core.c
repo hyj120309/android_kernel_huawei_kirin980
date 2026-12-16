@@ -37,6 +37,10 @@ static int max_skb_frags = MAX_SKB_FRAGS;
 
 static int net_msg_warn;	/* Unused, but still a sysctl */
 
+#if defined(CONFIG_BPF_JIT) && defined(CONFIG_HISI_HHEE)
+extern int bpf_jit_hhee_status;
+#endif
+
 #ifdef CONFIG_RPS
 static int rps_sock_flow_sysctl(struct ctl_table *table, int write,
 				void __user *buffer, size_t *lenp, loff_t *ppos)
@@ -313,6 +317,15 @@ static struct ctl_table net_core_table[] = {
 		.data		= &bpf_jit_harden,
 		.maxlen		= sizeof(int),
 		.mode		= 0600,
+		.proc_handler	= proc_dointvec,
+	},
+# endif
+# ifdef CONFIG_HISI_HHEE
+	{
+		.procname	= "bpf_jit_hhee_status",
+		.data		= &bpf_jit_hhee_status,
+		.maxlen		= sizeof(int),
+		.mode		= 0444,
 		.proc_handler	= proc_dointvec,
 	},
 # endif
