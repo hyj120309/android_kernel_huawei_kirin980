@@ -199,9 +199,54 @@ int __of_attach_node_sysfs(struct device_node *np)
 	return 0;
 }
 
+/*
+ * Huawei EMUI9 device tree marks /firmware/android/fstab/{vendor,odm} with
+ * fsmgr_flags = "wait,avb", but provides vbmeta metadata under
+ * firmware/android/{vbmeta_hisi,vbmeta_huawei} instead of the AOSP
+ * firmware/android/vbmeta/parts node.  Android 17 first-stage init then
+ * fails with "Missing vbmeta partitions" and treats it as fatal
+ * (reboot to recovery).  The dts/dto partitions are bootloader-verified,
+ * so strip the "avb" flag in the unflattened tree before of_core_init()
+ * exposes it via sysfs/procfs.  The original flat FDT is mapped read-only
+ * on arm64, so allocate a separate writable value buffer.
+ */
+static void __init of_fixup_android_fstab_flags(void)
+{
+	static const char * const paths[] = {
+		"/firmware/android/fstab/vendor",
+		"/firmware/android/fstab/odm",
+	};
+	static const char wait_flags[] = "wait";
+	int i;
+
+	for (i = 0; i < ARRAY_SIZE(paths); i++) {
+		struct device_node *np = of_find_node_by_path(paths[i]);
+		struct property *prop;
+		void *buf;
+
+		if (!np)
+			continue;
+		prop = of_find_property(np, "fsmgr_flags", NULL);
+		if (prop && prop->value && prop->length >= 8 &&
+		    !memcmp(prop->value, "wait,avb", 8)) {
+			buf = kmalloc(sizeof(wait_flags), GFP_KERNEL);
+			if (buf) {
+				memcpy(buf, wait_flags, sizeof(wait_flags));
+				prop->value = buf;
+				prop->length = sizeof(wait_flags);
+				pr_info("fdt: fstab fixup: %s fsmgr_flags wait,avb -> wait\n",
+					paths[i]);
+			}
+		}
+		of_node_put(np);
+	}
+}
+
 void __init of_core_init(void)
 {
 	struct device_node *np;
+
+	of_fixup_android_fstab_flags();
 
 	/* Create the kset, and register existing nodes */
 	mutex_lock(&of_mutex);
