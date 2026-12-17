@@ -1286,22 +1286,32 @@ static void __init of_fixup_android_fstab_flags(void)
 		"/firmware/android/fstab/vendor",
 		"/firmware/android/fstab/odm",
 	};
+	static const char wait_flags[] = "wait";
 	int i;
 
 	for (i = 0; i < ARRAY_SIZE(paths); i++) {
 		struct device_node *np = of_find_node_by_path(paths[i]);
 		struct property *prop;
+		void *buf;
 
 		if (!np)
 			continue;
 		prop = of_find_property(np, "fsmgr_flags", NULL);
 		if (prop && prop->value && prop->length >= 8 &&
 		    !memcmp(prop->value, "wait,avb", 8)) {
-			/* original value buffer is at least 9 bytes ("wait,avb\0") */
-			memcpy(prop->value, "wait", 5);
-			prop->length = 5;
-			pr_info("fstab fixup: %s fsmgr_flags wait,avb -> wait\n",
-				paths[i]);
+			/*
+			 * The flat FDT is mapped read-only on arm64 (fixmap),
+			 * and prop->value points into it.  Allocate a writable
+			 * value buffer in the unflattened tree instead.
+			 */
+			buf = early_init_dt_alloc_memory_arch(sizeof(wait_flags), 4);
+			if (buf) {
+				memcpy(buf, wait_flags, sizeof(wait_flags));
+				prop->value = buf;
+				prop->length = sizeof(wait_flags);
+				pr_info("fstab fixup: %s fsmgr_flags wait,avb -> wait\n",
+					paths[i]);
+			}
 		}
 		of_node_put(np);
 	}
