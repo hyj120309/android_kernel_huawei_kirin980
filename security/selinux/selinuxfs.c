@@ -257,7 +257,15 @@ static int sel_mmap_handle_status(struct file *filp,
 			       size, vma->vm_page_prot);
 }
 
-static const struct file_operations sel_handle_status_ops = {
+/*
+ * Keep this table in .data instead of .rodata: Kirin HHEE/HKIP registers
+ * the kernel .rodata range read-only with EL2, so KernelSU/ReSukiSU cannot
+ * replace the .open callback via fixmap text patching (writes are silently
+ * dropped and the memcmp check returns -EFAULT).  .data is not covered by
+ * hkip_register_ro(), so the selinux_hide hook can patch this slot.
+ */
+static struct file_operations sel_handle_status_ops
+	__attribute__((section(".data"))) = {
 	.open		= sel_open_handle_status,
 	.read		= sel_read_handle_status,
 	.mmap		= sel_mmap_handle_status,
@@ -719,7 +727,13 @@ static ssize_t sel_write_relabel(struct file *file, char *buf, size_t size);
 static ssize_t sel_write_user(struct file *file, char *buf, size_t size);
 static ssize_t sel_write_member(struct file *file, char *buf, size_t size);
 
-static ssize_t (*write_op[])(struct file *, char *, size_t) = {
+/*
+ * Same HHEE/HKIP consideration as sel_handle_status_ops: ReSukiSU patches
+ * write_op[SEL_CONTEXT] and write_op[SEL_ACCESS] for selinux_hide, so keep
+ * this table in writable .data rather than .rodata.
+ */
+static ssize_t (*write_op[])(struct file *, char *, size_t)
+	__attribute__((section(".data"))) = {
 	[SEL_ACCESS] = sel_write_access,
 	[SEL_CREATE] = sel_write_create,
 	[SEL_RELABEL] = sel_write_relabel,
